@@ -61,8 +61,8 @@ export const GeneralOptions: React.FC<Props> = ({ uri, onUriChange }) => {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-xs font-medium text-muted-foreground mb-2">
-          Connection String Scheme
+        <p className="mb-2 text-[13px] font-medium text-foreground">
+          Connection string scheme
         </p>
         <div
           role="radiogroup"
@@ -87,13 +87,13 @@ export const GeneralOptions: React.FC<Props> = ({ uri, onUriChange }) => {
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-muted-foreground mt-1.5">
+        <p className="mt-2 text-xs text-muted-foreground">
           {CONNECTION_SCHEMES.find((s) => s.value === parts.scheme)?.description}
         </p>
       </div>
 
       <div>
-        <p className="text-xs font-medium text-muted-foreground mb-2">
+        <p className="mb-2 text-[13px] font-medium text-foreground">
           {isSrv ? "Hostname" : parts.hosts.length > 1 ? "Hosts" : "Host"}
         </p>
         <div className="space-y-2">
@@ -137,7 +137,7 @@ export const GeneralOptions: React.FC<Props> = ({ uri, onUriChange }) => {
                   )}
                 </div>
                 {error && (
-                  <p className="mt-1 ms-0.5 text-[11px] text-destructive">
+                  <p className="mt-1 text-xs text-destructive">
                     {error}
                   </p>
                 )}
@@ -164,10 +164,10 @@ export const GeneralOptions: React.FC<Props> = ({ uri, onUriChange }) => {
             className="mt-0.5"
           />
           <span>
-            <span className="block text-xs font-medium text-foreground">
-              Direct Connection
+            <span className="block text-[13px] font-medium text-foreground">
+              Direct connection
             </span>
-            <span className="block text-[11px] text-muted-foreground mt-0.5">
+            <span className="mt-0.5 block text-xs text-muted-foreground">
               Send every operation to this host instead of discovering the
               replica set it belongs to. Use it to reach a single member, such
               as a secondary.

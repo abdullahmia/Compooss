@@ -25,15 +25,15 @@ export const AdvancedConnectionOptions: React.FC<Props> = ({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex items-center gap-1.5 text-xs font-medium text-foreground hover:text-primary transition-colors"
+        className="flex items-center gap-1.5 text-[13px] font-medium text-foreground transition-colors hover:text-primary"
       >
         <ChevronRight
           className={cn(
-            "h-3.5 w-3.5 shrink-0 transition-transform duration-150",
+            "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-150",
             open && "rotate-90",
           )}
         />
-        Advanced Connection Options
+        Advanced connection options
       </button>
 
       {open && (

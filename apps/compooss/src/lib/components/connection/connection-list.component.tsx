@@ -2,7 +2,7 @@
 
 import type { SavedConnection } from "@compooss/types";
 import { cn } from "@compooss/ui";
-import { Clock, Search, Star, X } from "lucide-react";
+import { Search, Star, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ConnectionCard } from "./connection-card.component";
 
@@ -13,6 +13,7 @@ type Props = {
   onDelete: (id: string) => void;
   onToggleFavorite: (id: string) => void;
   connectingId?: string | null;
+  editingId?: string | null;
 };
 
 export const ConnectionList: React.FC<Props> = ({
@@ -22,6 +23,7 @@ export const ConnectionList: React.FC<Props> = ({
   onDelete,
   onToggleFavorite,
   connectingId,
+  editingId,
 }) => {
   const [search, setSearch] = useState("");
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -70,55 +72,56 @@ export const ConnectionList: React.FC<Props> = ({
     [filtered, recent],
   );
 
-  const renderSection = (
-    title: string,
-    items: SavedConnection[],
-    icon: React.ReactNode,
-  ) => {
+  const renderRows = (items: SavedConnection[]) => (
+    <div className="space-y-0.5">
+      {items.map((conn) => (
+        <ConnectionCard
+          key={conn.id}
+          connection={conn}
+          onConnect={onConnect}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onToggleFavorite={onToggleFavorite}
+          isConnecting={connectingId === conn.id}
+          isEditing={editingId === conn.id}
+        />
+      ))}
+    </div>
+  );
+
+  const renderSection = (title: string, items: SavedConnection[]) => {
     if (items.length === 0) return null;
     return (
-      <div className="mb-4">
-        <div className="flex items-center gap-1.5 mb-1.5 px-0.5">
-          <span className="text-muted-foreground/50">{icon}</span>
-          <span className="text-[10px] font-semibold text-muted-foreground/60 uppercase tracking-wider">
-            {title}
+      <section aria-label={title}>
+        <h3 className="flex items-center justify-between px-3 pb-1 text-xs font-medium text-muted-foreground">
+          {title}
+          <span className="font-mono font-normal tabular-nums">
+            {items.length}
           </span>
-          <span className="text-[10px] text-muted-foreground/30 tabular-nums ml-auto">{items.length}</span>
-        </div>
-        <div className="space-y-1.5">
-          {items.map((conn) => (
-            <ConnectionCard
-              key={conn.id}
-              connection={conn}
-              onConnect={onConnect}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onToggleFavorite={onToggleFavorite}
-              isConnecting={connectingId === conn.id}
-            />
-          ))}
-        </div>
-      </div>
+        </h3>
+        {renderRows(items)}
+      </section>
     );
   };
 
   return (
     <div className="flex flex-col h-full">
-      {/* Search + favorites toggle */}
-      <div className="px-3 pt-3 pb-3 flex items-center gap-2">
-        <div className="relative flex items-center flex-1">
-          <Search className="absolute left-3 h-3.5 w-3.5 text-muted-foreground/40 pointer-events-none" />
+      <div className="flex items-center gap-2 px-3 py-3">
+        <div className="relative flex flex-1 items-center">
+          <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-muted-foreground" />
           <input
             type="text"
-            placeholder="Search connections..."
+            placeholder="Search"
+            aria-label="Search saved connections"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-8 bg-secondary/50 text-sm text-foreground placeholder:text-muted-foreground/40 border border-transparent focus:border-primary/20 focus:outline-none rounded-lg pl-9 pr-8 transition-colors"
+            className="h-8 w-full rounded-sm border border-border bg-secondary pl-8 pr-8 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-primary"
           />
           {search && (
             <button
               type="button"
-              className="absolute right-2.5 text-muted-foreground/40 hover:text-foreground transition-colors"
+              aria-label="Clear search"
+              className="absolute right-2 text-muted-foreground transition-colors hover:text-foreground"
               onClick={() => setSearch("")}
             >
               <X className="h-3.5 w-3.5" />
@@ -128,62 +131,50 @@ export const ConnectionList: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => setShowFavoritesOnly(!showFavoritesOnly)}
+          aria-pressed={showFavoritesOnly}
           title={showFavoritesOnly ? "Show all" : "Favorites only"}
           className={cn(
-            "h-8 w-8 flex items-center justify-center rounded-lg transition-all shrink-0",
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border transition-colors",
             showFavoritesOnly
-              ? "bg-warning/10 text-warning"
-              : "text-muted-foreground/40 hover:text-muted-foreground hover:bg-secondary",
+              ? "border-warning/30 bg-warning/10 text-warning"
+              : "border-border text-muted-foreground hover:bg-secondary hover:text-foreground",
           )}
         >
-          <Star className={cn("h-3.5 w-3.5", showFavoritesOnly && "fill-warning")} />
+          <Star
+            className={cn("h-3.5 w-3.5", showFavoritesOnly && "fill-warning")}
+          />
         </button>
       </div>
 
-      <div className="mx-3 border-t border-border/40 mb-0" />
-
-      {/* Connection list */}
-      <div className="flex-1 overflow-y-auto scrollbar-thin px-3 py-3">
+      <div className="flex-1 overflow-y-auto scrollbar-thin px-2 pb-3">
         {filtered.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
-            <div className="w-10 h-10 rounded-xl bg-secondary flex items-center justify-center mx-auto mb-3">
-              <Search className="h-4 w-4 text-muted-foreground/50" />
-            </div>
-            <p className="text-sm font-medium">No connections found</p>
-            <p className="text-xs mt-1 text-muted-foreground/70">
-              {search
-                ? "Try a different search term"
-                : "Create a new connection to get started"}
+          <div className="px-6 py-12 text-center">
+            <p className="text-[13px] font-medium text-foreground">
+              {search ? "No connections match" : "No favorites yet"}
             </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {search
+                ? "Search looks at names and labels"
+                : "Star a connection to keep it here"}
+            </p>
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="mt-3 text-xs text-primary transition-colors hover:text-primary/80"
+              >
+                Clear search
+              </button>
+            )}
           </div>
         ) : showFavoritesOnly ? (
-          <div className="space-y-1.5">
-            {filtered.map((conn) => (
-              <ConnectionCard
-                key={conn.id}
-                connection={conn}
-                onConnect={onConnect}
-                onEdit={onEdit}
-                onDelete={onDelete}
-                onToggleFavorite={onToggleFavorite}
-                isConnecting={connectingId === conn.id}
-              />
-            ))}
-          </div>
+          renderRows(filtered)
         ) : (
-          <>
-            {renderSection(
-              "Favorites",
-              favorites,
-              <Star className="h-3 w-3" />,
-            )}
-            {renderSection(
-              "Recent",
-              recent,
-              <Clock className="h-3 w-3" />,
-            )}
-            {renderSection("All Connections", rest, null)}
-          </>
+          <div className="space-y-4">
+            {renderSection("Favorites", favorites)}
+            {renderSection("Recent", recent)}
+            {renderSection("Other", rest)}
+          </div>
         )}
       </div>
     </div>

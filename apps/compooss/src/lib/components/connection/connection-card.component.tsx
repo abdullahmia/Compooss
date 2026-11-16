@@ -1,9 +1,23 @@
 "use client";
 
+import { connectionHosts } from "@/lib/utils/connection-uri.util";
 import type { SavedConnection } from "@compooss/types";
-import { Button, IconButton, cn } from "@compooss/ui";
-import { formatDistanceToNow } from "date-fns";
-import { Clock, Lock, Pencil, Plug2, Star, StarOff, Trash2 } from "lucide-react";
+import { cn, IconButton } from "@compooss/ui";
+import { differenceInMinutes, format } from "date-fns";
+import { Database, Loader2, Lock, Pencil, Star, Trash2 } from "lucide-react";
+
+/** Short enough for the row's time slot, e.g. "17 min ago" or "Mar 4, 2026". */
+function formatLastUsed(iso: string): string {
+  const minutes = differenceInMinutes(new Date(), new Date(iso));
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 30) return `${days} days ago`;
+  return format(new Date(iso), "MMM d, yyyy");
+}
 
 type Props = {
   connection: SavedConnection;
@@ -12,6 +26,7 @@ type Props = {
   onDelete: (id: string) => void;
   onToggleFavorite: (id: string) => void;
   isConnecting?: boolean;
+  isEditing?: boolean;
 };
 
 export const ConnectionCard: React.FC<Props> = ({
@@ -21,119 +36,110 @@ export const ConnectionCard: React.FC<Props> = ({
   onDelete,
   onToggleFavorite,
   isConnecting,
+  isEditing,
 }) => {
-  const FavIcon = connection.isFavorite ? Star : StarOff;
-
   return (
     <div
-      className="group relative rounded-xl border border-border/50 hover:border-border/80 hover:shadow-sm transition-all duration-150 cursor-pointer overflow-hidden bg-card/40 hover:bg-card/70"
-      onClick={() => onConnect(connection)}
+      className={cn(
+        "group relative flex items-center gap-3 rounded-md px-3 py-2 transition-colors hover:bg-secondary/70 focus-within:bg-secondary/70",
+        isEditing && "bg-secondary ring-1 ring-inset ring-primary/40",
+      )}
     >
-      {/* Subtle color tint overlay */}
-      {connection.color && (
-        <div
-          className="absolute inset-0 opacity-[0.05] pointer-events-none"
-          style={{ backgroundColor: connection.color }}
-        />
-      )}
+      {/* Covers the row, so a click anywhere outside the actions connects. */}
+      <button
+        type="button"
+        onClick={() => onConnect(connection)}
+        disabled={isConnecting}
+        aria-label={`Connect to ${connection.name}`}
+        className="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
 
-      {/* Color accent strip */}
-      {connection.color && (
-        <div
-          className="absolute left-0 top-0 bottom-0 w-[3px] rounded-l-xl"
-          style={{ backgroundColor: connection.color }}
-        />
-      )}
-
-      <div className={cn("flex items-center gap-2.5 px-3.5 py-2.5", connection.color && "pl-5")}>
-        {!connection.color && (
-          <div className="w-1.5 h-1.5 rounded-full bg-border/60 shrink-0" />
+      <span className="pointer-events-none flex h-4 w-4 shrink-0 items-center justify-center">
+        {connection.color ? (
+          <span
+            className="h-2.5 w-2.5 rounded-full"
+            style={{ backgroundColor: connection.color }}
+          />
+        ) : (
+          <Database className="h-3.5 w-3.5 text-muted-foreground" />
         )}
+      </span>
 
-        {/* Info */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5 mb-0.5">
-            <span className="text-[13px] font-medium text-foreground truncate leading-tight">
-              {connection.name}
-            </span>
-            {connection.isFavorite && (
-              <Star className="h-2.5 w-2.5 fill-warning text-warning shrink-0" />
-            )}
-            {connection.readOnly && (
-              <span title="Read-only" className="shrink-0">
-                <Lock className="h-2.5 w-2.5 text-warning" />
-              </span>
-            )}
-            {connection.label && (
-              <span className="text-[10px] px-1.5 py-px bg-primary/8 text-primary/70 rounded-full font-medium shrink-0 border border-primary/10">
-                {connection.label}
-              </span>
-            )}
-          </div>
-          {connection.lastUsedAt && (
-            <span className="text-[10px] text-muted-foreground/40 flex items-center gap-1">
-              <Clock className="h-2.5 w-2.5" />
-              {formatDistanceToNow(new Date(connection.lastUsedAt), { addSuffix: true })}
+      <span className="pointer-events-none min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-[13px] font-medium text-foreground">
+            {connection.name}
+          </span>
+          {connection.isFavorite && (
+            <Star
+              className="h-3 w-3 shrink-0 fill-warning text-warning"
+              aria-label="Favorite"
+            />
+          )}
+          {connection.readOnly && (
+            <Lock
+              className="h-3 w-3 shrink-0 text-warning"
+              aria-label="Read-only"
+            />
+          )}
+          {connection.label && (
+            <span className="shrink-0 rounded-sm border border-border px-1 text-[11px] leading-4 text-muted-foreground">
+              {connection.label}
             </span>
           )}
-        </div>
+        </span>
+        <span className="block truncate font-mono text-xs text-muted-foreground">
+          {connectionHosts(connection.uri)}
+        </span>
+      </span>
 
-        {/* Hover actions */}
-        <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-          <IconButton
-            icon={
-              <FavIcon
-                className={cn(
-                  "h-3.5 w-3.5",
-                  connection.isFavorite && "fill-warning text-warning",
-                )}
+      {/* Last used, swapped for the actions on hover or keyboard focus. */}
+      <span className="relative flex h-7 w-[88px] shrink-0 items-center justify-end">
+        {isConnecting ? (
+          <Loader2
+            className="h-3.5 w-3.5 animate-spin text-primary"
+            aria-label="Connecting"
+          />
+        ) : (
+          <>
+            <span className="pointer-events-none truncate text-xs tabular-nums text-muted-foreground transition-opacity group-hover:opacity-0 group-focus-within:opacity-0">
+              {isEditing
+                ? "Editing"
+                : connection.lastUsedAt
+                  ? formatLastUsed(connection.lastUsedAt)
+                  : "Never used"}
+            </span>
+            <span className="absolute inset-y-0 right-0 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+              <IconButton
+                type="button"
+                icon={
+                  <Star
+                    className={cn(
+                      "h-3.5 w-3.5",
+                      connection.isFavorite && "fill-warning text-warning",
+                    )}
+                  />
+                }
+                label={connection.isFavorite ? "Unfavorite" : "Favorite"}
+                onClick={() => onToggleFavorite(connection.id)}
               />
-            }
-            label={connection.isFavorite ? "Unfavorite" : "Favorite"}
-            className={cn(
-              "rounded-md",
-              !connection.isFavorite && "text-muted-foreground/40 hover:text-warning",
-            )}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavorite(connection.id);
-            }}
-          />
-          <IconButton
-            icon={<Pencil className="h-3.5 w-3.5" />}
-            label="Edit"
-            className="rounded-md text-muted-foreground/40 hover:text-foreground"
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit(connection);
-            }}
-          />
-          <IconButton
-            variant="danger"
-            icon={<Trash2 className="h-3.5 w-3.5" />}
-            label="Delete"
-            className="rounded-md"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(connection.id);
-            }}
-          />
-        </div>
-
-        <Button
-          variant="soft"
-          size="sm"
-          icon={<Plug2 className="h-3 w-3" />}
-          loading={isConnecting}
-          className="rounded-lg shrink-0 text-xs h-7 px-2.5"
-          onClick={(e) => {
-            e.stopPropagation();
-            onConnect(connection);
-          }}
-        >
-          Connect
-        </Button>
-      </div>
+              <IconButton
+                type="button"
+                icon={<Pencil className="h-3.5 w-3.5" />}
+                label="Edit"
+                onClick={() => onEdit(connection)}
+              />
+              <IconButton
+                type="button"
+                variant="danger"
+                icon={<Trash2 className="h-3.5 w-3.5" />}
+                label="Remove"
+                onClick={() => onDelete(connection.id)}
+              />
+            </span>
+          </>
+        )}
+      </span>
     </div>
   );
 };

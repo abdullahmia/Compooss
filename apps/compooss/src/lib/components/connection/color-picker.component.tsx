@@ -1,6 +1,6 @@
 "use client";
 
-import { CONNECTION_COLORS } from "@compooss/types";
+import { CONNECTION_COLORS, type ConnectionColor } from "@compooss/types";
 import { cn } from "@compooss/ui";
 
 type Props = {
@@ -8,47 +8,54 @@ type Props = {
   onChange: (color: string | undefined) => void;
 };
 
+const COLOR_NAMES: Record<ConnectionColor, string> = {
+  "#ef4444": "Red",
+  "#f97316": "Orange",
+  "#eab308": "Yellow",
+  "#22c55e": "Green",
+  "#3b82f6": "Blue",
+  "#8b5cf6": "Purple",
+  "#ec4899": "Pink",
+  "#64748b": "Slate",
+};
+
+const SWATCH =
+  "h-5 w-5 shrink-0 rounded-full outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card";
+
 export const ColorPicker: React.FC<Props> = ({ value, onChange }) => {
+  // Rings in the swatch's own color, offset by the card behind it.
+  const ring = (color: string) => ({
+    boxShadow: `0 0 0 2px hsl(var(--card)), 0 0 0 4px ${color}`,
+  });
+
   return (
-    <div className="flex items-center gap-2 p-1.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.06]">
-      {/* None option */}
+    <div role="radiogroup" aria-label="Color" className="flex items-center gap-2">
       <button
         type="button"
-        onClick={() => onChange(undefined)}
+        role="radio"
+        aria-checked={!value}
+        aria-label="No color"
         title="No color"
+        onClick={() => onChange(undefined)}
         className={cn(
-          "relative w-6 h-6 rounded-lg transition-all duration-150 overflow-hidden shrink-0",
-          !value
-            ? "ring-2 ring-offset-1 ring-foreground/30 scale-110"
-            : "hover:scale-105 opacity-60 hover:opacity-100",
+          SWATCH,
+          "border border-dashed border-muted-foreground/60",
         )}
-        style={{
-          background:
-            "repeating-linear-gradient(-45deg, transparent, transparent 3px, hsl(var(--border)) 3px, hsl(var(--border)) 4px)",
-          backgroundColor: "hsl(var(--muted))",
-        }}
+        style={!value ? ring("hsl(var(--muted-foreground))") : undefined}
       />
-
-      {/* Divider */}
-      <div className="w-px h-4 bg-black/[0.08] dark:bg-white/[0.08] shrink-0" />
-
-      {/* Color swatches */}
       {CONNECTION_COLORS.map((color) => (
         <button
           key={color}
           type="button"
+          role="radio"
+          aria-checked={value === color}
+          aria-label={COLOR_NAMES[color]}
+          title={COLOR_NAMES[color]}
           onClick={() => onChange(color)}
-          title={color}
-          className={cn(
-            "w-6 h-6 rounded-lg transition-all duration-150 shrink-0",
-            value === color ? "scale-110" : "hover:scale-105",
-          )}
+          className={SWATCH}
           style={{
             backgroundColor: color,
-            boxShadow:
-              value === color
-                ? `0 0 0 2px hsl(var(--background)), 0 0 0 3.5px ${color}`
-                : `0 1px 3px ${color}50`,
+            ...(value === color && ring(color)),
           }}
         />
       ))}
