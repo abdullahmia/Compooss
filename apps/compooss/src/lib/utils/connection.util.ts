@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { lookup } from "node:dns/promises";
 import {
+  MongoMissingDependencyError,
   MongoParseError,
   MongoServerError,
   MongoServerSelectionError,
@@ -15,7 +16,13 @@ export function classifyMongoError(err: unknown): string {
     return "Could not reach the server. Check the host and port.";
   }
   if (err instanceof MongoParseError) {
-    return "Invalid connection string format.";
+    // The driver says what's wrong, e.g. a missing username or a bad authSource.
+    return `Invalid connection string: ${err.message}`;
+  }
+  // Kerberos and AWS IAM sign-in rely on packages the driver treats as optional.
+  if (err instanceof MongoMissingDependencyError) {
+    const name = err.message.match(/`([^`]+)`/)?.[1] ?? err.dependencyName;
+    return `This needs the optional ${name} package, which isn't installed with Compooss.`;
   }
   return err instanceof Error ? err.message : "Connection failed.";
 }

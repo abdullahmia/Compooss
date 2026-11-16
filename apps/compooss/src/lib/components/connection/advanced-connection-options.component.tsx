@@ -1,8 +1,14 @@
 "use client";
 
+import {
+  type ConnectionStringParts,
+  formatConnectionString,
+  parseConnectionString,
+} from "@/lib/utils/connection-uri.util";
 import { cn, Tabs, type TabItem } from "@compooss/ui";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
+import { AuthenticationOptions } from "./authentication-options.component";
 import { GeneralOptions } from "./general-options.component";
 
 type Props = {
@@ -10,14 +16,25 @@ type Props = {
   onUriChange: (uri: string) => void;
 };
 
-const OPTION_TABS: TabItem[] = [{ id: "general", label: "General" }];
+const OPTION_TABS: TabItem[] = [
+  { id: "general", label: "General" },
+  { id: "authentication", label: "Authentication" },
+];
 
+/**
+ * Tabs that read from and write back into the connection string, which stays
+ * the single source of truth.
+ */
 export const AdvancedConnectionOptions: React.FC<Props> = ({
   uri,
   onUriChange,
 }) => {
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("general");
+
+  const parts = parseConnectionString(uri);
+  const update = (next: ConnectionStringParts) =>
+    onUriChange(formatConnectionString(next));
 
   return (
     <div>
@@ -45,8 +62,17 @@ export const AdvancedConnectionOptions: React.FC<Props> = ({
             className="bg-transparent"
           />
           <div className="pt-4">
-            {activeTab === "general" && (
-              <GeneralOptions uri={uri} onUriChange={onUriChange} />
+            {!parts ? (
+              <p className="text-xs text-muted-foreground">
+                Enter a connection string that starts with{" "}
+                <code className="font-mono text-foreground">mongodb://</code> or{" "}
+                <code className="font-mono text-foreground">mongodb+srv://</code>{" "}
+                to edit these options.
+              </p>
+            ) : activeTab === "general" ? (
+              <GeneralOptions parts={parts} onChange={update} />
+            ) : (
+              <AuthenticationOptions parts={parts} onChange={update} />
             )}
           </div>
         </div>

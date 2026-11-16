@@ -4,45 +4,30 @@ import { CONNECTION_SCHEMES } from "@/lib/constants";
 import {
   addConnectionHost,
   type ConnectionStringParts,
-  formatConnectionString,
   getConnectionOption,
-  parseConnectionString,
   setConnectionOption,
   setConnectionScheme,
   validateHost,
 } from "@/lib/utils/connection-uri.util";
 import { Checkbox, cn, IconButton, Input } from "@compooss/ui";
 import { Minus, Plus } from "lucide-react";
+import { ChoiceGroup } from "./choice-group.component";
 
 type Props = {
-  uri: string;
-  onUriChange: (uri: string) => void;
+  parts: ConnectionStringParts;
+  onChange: (parts: ConnectionStringParts) => void;
 };
 
 // These would end the host list or start credentials if written into the URI.
 const HOST_DELIMITERS = /[\s/?@,]/g;
 
-/**
- * Scheme, hosts and direct connection, read from and written back into the
- * connection string, which stays the single source of truth.
- */
-export const GeneralOptions: React.FC<Props> = ({ uri, onUriChange }) => {
-  const parts = parseConnectionString(uri);
+const SCHEME_OPTIONS = CONNECTION_SCHEMES.map((s) => ({
+  value: s.value,
+  label: s.value,
+}));
 
-  if (!parts) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        Enter a connection string that starts with{" "}
-        <code className="font-mono text-foreground">mongodb://</code> or{" "}
-        <code className="font-mono text-foreground">mongodb+srv://</code> to
-        edit these options.
-      </p>
-    );
-  }
-
-  const update = (next: ConnectionStringParts) =>
-    onUriChange(formatConnectionString(next));
-
+/** Scheme, hosts and direct connection. */
+export const GeneralOptions: React.FC<Props> = ({ parts, onChange: update }) => {
   const isSrv = parts.scheme === "mongodb+srv";
   const directConnection =
     getConnectionOption(parts, "directConnection")?.toLowerCase() === "true";
@@ -64,29 +49,14 @@ export const GeneralOptions: React.FC<Props> = ({ uri, onUriChange }) => {
         <p className="mb-2 text-[13px] font-medium text-foreground">
           Connection string scheme
         </p>
-        <div
-          role="radiogroup"
-          aria-label="Connection string scheme"
-          className="grid grid-cols-2 gap-2"
-        >
-          {CONNECTION_SCHEMES.map((scheme) => (
-            <button
-              key={scheme.value}
-              type="button"
-              role="radio"
-              aria-checked={parts.scheme === scheme.value}
-              onClick={() => update(setConnectionScheme(parts, scheme.value))}
-              className={cn(
-                "px-3 py-2.5 rounded-sm border text-sm font-mono font-medium transition-colors",
-                parts.scheme === scheme.value
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border bg-secondary text-foreground hover:border-primary/50",
-              )}
-            >
-              {scheme.value}
-            </button>
-          ))}
-        </div>
+        <ChoiceGroup
+          label="Connection string scheme"
+          options={SCHEME_OPTIONS}
+          value={parts.scheme}
+          onChange={(scheme) => update(setConnectionScheme(parts, scheme))}
+          className="grid grid-cols-2"
+          itemClassName="py-2.5 font-mono text-sm"
+        />
         <p className="mt-2 text-xs text-muted-foreground">
           {CONNECTION_SCHEMES.find((s) => s.value === parts.scheme)?.description}
         </p>

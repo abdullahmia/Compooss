@@ -60,7 +60,23 @@ export function formatConnectionString({
 
 const optionKey = (pair: string) => pair.split("=")[0].toLowerCase();
 
-/** Option names are case-insensitive, as they are to the driver. */
+function decodeComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+// Leaves "$", ",", "/" and ":" readable, e.g. "authSource=$external" or
+// "authMechanismProperties=SERVICE_NAME:mongodb"; they're all safe in a query.
+const encodeOptionValue = (value: string) =>
+  encodeURIComponent(value).replace(/%(24|2C|2F|3A)/gi, decodeURIComponent);
+
+/**
+ * The decoded value, read the way the driver reads it ("+" is a space).
+ * Option names are case-insensitive, as they are to the driver.
+ */
 export function getConnectionOption(
   parts: ConnectionStringParts,
   name: string,
@@ -70,12 +86,12 @@ export function getConnectionOption(
     .find((p) => optionKey(p) === name.toLowerCase());
   if (pair === undefined) return undefined;
   const eq = pair.indexOf("=");
-  return eq === -1 ? "" : pair.slice(eq + 1);
+  return eq === -1 ? "" : decodeComponent(pair.slice(eq + 1).replace(/\+/g, " "));
 }
 
 /**
- * Sets an option, or removes it when `value` is undefined. Other options keep
- * their order and encoding.
+ * Sets an option, encoding the value, or removes it when `value` is undefined.
+ * Other options keep their order and encoding.
  */
 export function setConnectionOption(
   parts: ConnectionStringParts,
@@ -87,9 +103,9 @@ export function setConnectionOption(
   if (value === undefined) {
     if (index !== -1) pairs.splice(index, 1);
   } else if (index === -1) {
-    pairs.push(`${name}=${value}`);
+    pairs.push(`${name}=${encodeOptionValue(value)}`);
   } else {
-    pairs[index] = `${pairs[index].split("=")[0]}=${value}`;
+    pairs[index] = `${pairs[index].split("=")[0]}=${encodeOptionValue(value)}`;
   }
   return { ...parts, options: pairs.join("&") };
 }
@@ -161,4 +177,108 @@ export function validateHost(
     return "Port must be a number from 1 to 65535.";
   }
   return null;
+}
+
+/** The decoded username and password, "" when absent. */
+export function getCredentials(parts: ConnectionStringParts): {
+  username: string;
+  password: string;
+} {
+  const userinfo = parts.auth.slice(0, -1);
+  const colon = userinfo.indexOf(":");
+  return {
+    username: decodeComponent(colon === -1 ? userinfo : userinfo.slice(0, colon)),
+    password: colon === -1 ? "" : decodeComponent(userinfo.slice(colon + 1)),
+  };
+}
+
+/**
+ * Writes encoded credentials, or drops them when both are empty. A password
+ * without a username is kept, so it isn't lost mid-edit, though the driver
+ * rejects it.
+ */
+export function setCredentials(
+  parts: ConnectionStringParts,
+  { username, password }: { username: string; password: string },
+): ConnectionStringParts {
+  if (!username && !password) return { ...parts, auth: "" };
+  const secret = password ? `:${encodeURIComponent(password)}` : "";
+  return { ...parts, auth: `${encodeURIComponent(username)}${secret}@` };
+}
+
+/** authMechanismProperties as a record, e.g. { SERVICE_NAME: "mongodb" }. */
+export function getMechanismProperties(
+  parts: ConnectionStringParts,
+): Record<string, string> {
+  const properties: Record<string, string> = {};
+  const value = getConnectionOption(parts, "authMechanismProperties");
+  for (const pair of value ? value.split(",") : []) {
+    // Like the driver, split on the first ":", so values may hold more.
+    const colon = pair.indexOf(":");
+    if (colon > 0) properties[pair.slice(0, colon)] = pair.slice(colon + 1);
+  }
+  return properties;
+}
+
+/** Sets one property, or removes it when `value` is empty. */
+export function setMechanismProperty(
+  parts: ConnectionStringParts,
+  key: string,
+  value: string | undefined,
+): ConnectionStringParts {
+  const properties = getMechanismProperties(parts);
+  if (value) properties[key] = value;
+  else delete properties[key];
+  const serialized = Object.entries(properties)
+    .map(([k, v]) => `${k}:${v}`)
+    .join(",");
+  return setConnectionOption(
+    parts,
+    "authMechanismProperties",
+    serialized || undefined,
+  );
+}
+
+export type AuthMethod = "password" | "oidc" | "x509" | "kerberos" | "ldap" | "aws";
+
+// Every method but username/password signs in against $external.
+const EXTERNAL_MECHANISMS: Record<Exclude<AuthMethod, "password">, string> = {
+  oidc: "MONGODB-OIDC",
+  x509: "MONGODB-X509",
+  kerberos: "GSSAPI",
+  ldap: "PLAIN",
+  aws: "MONGODB-AWS",
+};
+
+/** No mechanism, or a SCRAM one, reads as username/password. */
+export function getAuthMethod(parts: ConnectionStringParts): AuthMethod {
+  const mechanism = getConnectionOption(parts, "authMechanism")?.toUpperCase();
+  const method = Object.keys(EXTERNAL_MECHANISMS).find(
+    (m) => EXTERNAL_MECHANISMS[m as keyof typeof EXTERNAL_MECHANISMS] === mechanism,
+  );
+  return (method as AuthMethod | undefined) ?? "password";
+}
+
+/**
+ * Switching methods clears the credentials and every auth option, then sets
+ * the new method's mechanism and $external source, since fields don't carry
+ * over between methods.
+ */
+export function setAuthMethod(
+  parts: ConnectionStringParts,
+  method: AuthMethod,
+): ConnectionStringParts {
+  if (method === getAuthMethod(parts)) return parts;
+  let next = setCredentials(parts, { username: "", password: "" });
+  for (const name of [
+    "authMechanism",
+    "authSource",
+    "authMechanismProperties",
+    "gssapiServiceName",
+  ]) {
+    next = setConnectionOption(next, name, undefined);
+  }
+  if (method === "password") return next;
+  next = setConnectionOption(next, "authMechanism", EXTERNAL_MECHANISMS[method]);
+  return setConnectionOption(next, "authSource", "$external");
 }
