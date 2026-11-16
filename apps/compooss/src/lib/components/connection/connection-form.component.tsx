@@ -4,7 +4,7 @@ import {
   ConnectionFormSchema,
   type TConnectionForm,
 } from "@/lib/schemas/connection.schema";
-import { Button, cn, Input, Toggle } from "@compooss/ui";
+import { Button, cn, Input, inputVariants, Toggle } from "@compooss/ui";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CheckCircle2,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { AdvancedConnectionOptions } from "./advanced-connection-options.component";
 import { ColorPicker } from "./color-picker.component";
 
 type Props = {
@@ -59,6 +60,7 @@ export const ConnectionForm: React.FC<Props> = ({
     control: form.control,
     name: "connectionString",
   });
+  const connectionStringField = form.register("connectionString");
 
   const handleTest = async () => {
     const uri = form.getValues("connectionString");
@@ -96,24 +98,47 @@ export const ConnectionForm: React.FC<Props> = ({
         <div className="relative z-10 p-6 space-y-5">
           {/* Connection string */}
           <div className="space-y-1.5">
-            <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+            <label
+              htmlFor="connectionString"
+              className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider"
+            >
               Connection String
             </label>
-            <Input
-              hookForm={
-                form as unknown as import("react-hook-form").UseFormReturn<
-                  Record<string, unknown>
-                >
-              }
-              name="connectionString"
+            <textarea
+              id="connectionString"
+              {...connectionStringField}
+              onChange={(e) => {
+                // Pasted URIs often end in a newline, which a URI can't hold.
+                if (/[\r\n]/.test(e.target.value)) {
+                  e.target.value = e.target.value.replace(/[\r\n]+/g, "");
+                }
+                connectionStringField.onChange(e);
+              }}
+              rows={2}
               placeholder="mongodb://localhost:27017"
-              variant="default"
-              inputSize="lg"
-              className="w-full font-mono text-[13px]"
+              spellCheck={false}
+              autoComplete="off"
+              onKeyDown={(e) => {
+                // A URI is one line, so Enter connects as it would in an input.
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+              className={cn(
+                inputVariants({ variant: "default", inputSize: "lg" }),
+                "block w-full font-mono text-[13px] resize-none break-all field-sizing-content min-h-16",
+              )}
             />
-            <p className="text-[11px] text-muted-foreground/50">
-              Standard URI or SRV (mongodb+srv://)
-            </p>
+            {form.formState.errors.connectionString ? (
+              <p className="ms-0.5 text-xs text-destructive">
+                {form.formState.errors.connectionString.message}
+              </p>
+            ) : (
+              <p className="text-[11px] text-muted-foreground/50">
+                Standard URI or SRV (mongodb+srv://)
+              </p>
+            )}
           </div>
 
           {/* Thin rule */}
@@ -170,6 +195,18 @@ export const ConnectionForm: React.FC<Props> = ({
               onChange={(checked) => form.setValue("readOnly", checked)}
             />
           </div>
+
+          <div className="border-t border-black/[0.06] dark:border-white/[0.06]" />
+
+          <AdvancedConnectionOptions
+            uri={connectionString}
+            onUriChange={(uri) =>
+              form.setValue("connectionString", uri, {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
+          />
         </div>
       </div>
 

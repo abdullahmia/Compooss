@@ -170,13 +170,14 @@ export const ConnectionPage: React.FC = () => {
 
       <div className="flex-1 flex overflow-hidden">
         {/* Main content area */}
-        <div className="flex-1 overflow-y-auto relative flex items-center justify-center">
+        <div className="flex-1 overflow-y-auto relative flex justify-center">
           {/* Subtle background glow */}
           <div className="absolute inset-0 pointer-events-none">
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-primary/[0.03] rounded-full blur-[100px]" />
           </div>
 
-          <div className="relative z-10 max-w-xl w-full mx-auto px-6 py-10">
+          {/* Auto margins rather than items-center, so a form taller than the window scrolls instead of clipping its top */}
+          <div className="relative z-10 max-w-xl w-full m-auto px-6 py-10">
             {/* Header */}
             <div className="text-center mb-8">
               <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/10 mb-4">

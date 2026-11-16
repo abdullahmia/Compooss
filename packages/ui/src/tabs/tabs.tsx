@@ -77,6 +77,7 @@ function Tabs({ items, activeTab, onTabChange, variant, className }: TabsProps) 
       {items.map((item) => (
         <button
           key={item.id}
+          type="button"
           role="tab"
           aria-selected={activeTab === item.id}
           disabled={item.disabled}
